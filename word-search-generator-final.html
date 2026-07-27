@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>字谜生成器 · Word Search Maker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F6F2E9;
+    --paper-deep:#EFE9DA;
+    --rule:#DDD3BB;
+    --ink:#2A2620;
+    --ink-soft:#7A7264;
+    --accent:#3B5D50;
+    --accent-soft:#D8E3D6;
+    --panel-bg:#FBF9F4;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,sans-serif;
+    padding:36px 20px 64px;
+  }
+  .wrap{max-width:1080px;margin:0 auto;}
+  .masthead{
+    text-align:center;
+    margin-bottom:32px;
+  }
+  .masthead .eyebrow{
+    font-size:12px;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-bottom:6px;
+  }
+  .masthead h1{
+    font-family:'Fraunces',serif;
+    font-weight:600;
+    font-size:32px;
+    margin:0;
+  }
+  .ws-app{
+    display:grid;
+    grid-template-columns:320px 1fr;
+    gap:28px;
+    align-items:start;
+  }
+  @media (max-width:840px){
+    .ws-app{grid-template-columns:1fr;}
+  }
+
+  .ws-controls{
+    background:var(--panel-bg);
+    border:1px solid var(--rule);
+    border-radius:4px;
+    padding:22px;
+  }
+  .field{margin-bottom:18px;}
+  .field:last-child{margin-bottom:0;}
+  label.field-label{
+    display:block;
+    font-size:12px;
+    font-weight:600;
+    letter-spacing:0.04em;
+    color:var(--ink-soft);
+    margin-bottom:6px;
+    text-transform:uppercase;
+  }
+  input[type=text], textarea, select{
+    width:100%;
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    padding:9px 10px;
+    border:1px solid var(--rule);
+    border-radius:3px;
+    background:#fff;
+    color:var(--ink);
+  }
+  textarea{resize:vertical;min-height:104px;line-height:1.5;}
+  input:focus, textarea:focus, select:focus{
+    outline:2px solid var(--accent);
+    outline-offset:1px;
+  }
+  .hint{font-size:12px;color:var(--ink-soft);margin-top:5px;line-height:1.4;}
+
+  fieldset{border:none;padding:0;margin:0;}
+  .check-row{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-size:13px;
+    margin-bottom:7px;
+    color:var(--ink);
+  }
+  .check-row input{width:auto;}
+
+  .btn{
+    width:100%;
+    padding:11px;
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    font-weight:600;
+    border:none;
+    border-radius:3px;
+    cursor:pointer;
+    letter-spacing:0.02em;
+  }
+  .btn-primary{
+    background:var(--accent);
+    color:#fff;
+    margin-top:4px;
+  }
+  .btn-primary:hover{background:#324f44;}
+  .btn-ghost{
+    background:transparent;
+    color:var(--ink);
+    border:1px solid var(--rule);
+    margin-top:8px;
+  }
+  .btn-ghost:hover{background:var(--paper-deep);}
+
+  .message{
+    font-size:12.5px;
+    margin-top:12px;
+    color:#8A5A2E;
+    line-height:1.5;
+  }
+
+  /* preview / card */
+  .ws-preview{display:flex; flex-direction:column; align-items:center; gap:16px;}
+  .ws-card{
+    background:#fff;
+    border:1px solid var(--rule);
+    padding:36px 40px 30px;
+    width:100%;
+    max-width:640px;
+    box-shadow:0 1px 3px rgba(0,0,0,0.04);
+  }
+  .ws-card-rule{
+    border:none;
+    border-top:1px solid var(--rule);
+    border-bottom:1px solid var(--rule);
+    height:5px;
+    margin:0 0 22px;
+  }
+  .ws-card-title{
+    font-family:'Fraunces',serif;
+    font-style:italic;
+    font-weight:500;
+    font-size:24px;
+    text-align:center;
+    margin:0 0 22px;
+    opacity:0.6;
+  }
+  .ws-grid-wrap{
+    position:relative;
+    margin:0 auto 26px;
+  }
+  #wsGrid{
+    display:grid;
+    gap:0;
+    border:1px solid var(--ink);
+    position:relative;
+    z-index:1;
+  }
+  #wsSolutionSvg{
+    position:absolute;
+    top:0; left:0;
+    width:100%; height:100%;
+    pointer-events:none;
+    z-index:0;
+  }
+  .ws-cell{
+    position:relative;
+    aspect-ratio:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-weight:300;
+    border:0.5px solid var(--rule);
+    transition:background 0.15s ease;
+  }
+  .ws-cell-badge{
+    position:absolute;
+    top:1px; left:2px;
+    font-size:8px;
+    font-weight:700;
+    line-height:1;
+    font-family:'Inter',sans-serif;
+  }
+  .wl-item{display:flex; align-items:center; gap:6px;}
+  .wl-dot{width:8px; height:8px; border-radius:50%; flex-shrink:0;}
+  .wl-num{font-size:10.5px; color:var(--ink-soft); width:14px; flex-shrink:0;}
+  .ws-wordlist{
+    columns:3;
+    column-gap:20px;
+    font-family:'Helvetica Neue', Helvetica, Arial, sans-serif;
+    font-weight:400;
+    font-size:12.5px;
+    letter-spacing:0.01em;
+    border-top:1px solid var(--rule);
+    padding-top:16px;
+  }
+  .ws-wordlist div{
+    break-inside:avoid;
+    padding:2px 0;
+    color:var(--ink-soft);
+  }
+  .ws-dedication{
+    text-align:center;
+    font-family:'Fraunces',serif;
+    font-style:italic;
+    font-size:14px;
+    color:var(--ink-soft);
+    margin-top:22px;
+    padding-top:16px;
+    border-top:1px solid var(--rule);
+  }
+  .ws-dedication:empty{display:none;border:none;padding:0;margin:0;}
+
+  .ws-actions{
+    display:flex;
+    gap:12px;
+    align-items:center;
+    font-size:13px;
+  }
+  .ws-actions label{display:flex;align-items:center;gap:6px;cursor:pointer;}
+  .print-btn{
+    background:var(--ink);
+    color:#fff;
+    border:none;
+    padding:8px 16px;
+    border-radius:3px;
+    font-size:13px;
+    cursor:pointer;
+    font-weight:600;
+  }
+  .print-btn:hover{background:#141210;}
+
+  @media print{
+    body{padding:0;background:#fff;}
+    .masthead, .ws-controls, .ws-actions{display:none !important;}
+    .ws-app{display:block;}
+    .ws-card{box-shadow:none;border:none;max-width:100%;margin:0 auto;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="masthead">
+    <div class="eyebrow">Word Search Maker</div>
+    <h1>字谜生成器</h1>
+  </div>
+
+  <div class="ws-app">
+    <div class="ws-controls">
+      <div class="field">
+        <label class="field-label" for="wsTitle">标题</label>
+        <input type="text" id="wsTitle" placeholder="例如：写给 Alice 的字谜">
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="wsWords">单词列表</label>
+        <textarea id="wsWords" placeholder="每行一个单词，或用逗号分隔">OBSIDIAN, CITYWALK, ARCHIVE, LAYER, INDEX, STRATA</textarea>
+        <div class="hint">支持中英文混排；单词内的空格会在网格里自动去除，但下方单词清单会完整显示。</div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="wsSize">网格大小</label>
+        <select id="wsSize">
+          <option value="auto" selected>自动（根据单词量计算）</option>
+          <option value="10">10 × 10</option>
+          <option value="12">12 × 12</option>
+          <option value="14">14 × 14</option>
+          <option value="16">16 × 16</option>
+          <option value="18">18 × 18</option>
+          <option value="20">20 × 20</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="field-label">允许方向</label>
+        <fieldset>
+          <div class="check-row"><input type="checkbox" id="dirH" checked><label for="dirH">水平</label></div>
+          <div class="check-row"><input type="checkbox" id="dirV" checked><label for="dirV">垂直</label></div>
+          <div class="check-row"><input type="checkbox" id="dirDR" checked><label for="dirDR">↘ 斜向右（右下）</label></div>
+          <div class="check-row"><input type="checkbox" id="dirDL" checked><label for="dirDL">↙ 斜向左（左下）</label></div>
+          <div class="check-row"><input type="checkbox" id="dirR" checked><label for="dirR">允许反向拼写（增加难度）</label></div>
+        </fieldset>
+      </div>
+
+      <div class="field">
+        <div class="check-row"><input type="checkbox" id="wsHighOverlap" checked><label for="wsHighOverlap">高重叠模式（词与词尽量交叉，更像专业字谜书）</label></div>
+        <div class="hint">开启后，每个新词会先找网格里能和自己重合的字母，穿过去摆放；找不到交叉点才退回随机摆放。</div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="wsDedication">寄语（印在底部，可选）</label>
+        <input type="text" id="wsDedication" placeholder="例如：生日快乐">
+      </div>
+
+      <button class="btn btn-primary" id="wsGenerate">生成字谜</button>
+      <button class="btn btn-ghost" id="wsRegenerate">重新排布（保留单词）</button>
+      <div class="message" id="wsMessage"></div>
+    </div>
+
+    <div class="ws-preview">
+      <div class="ws-card" id="wsCard">
+        <hr class="ws-card-rule">
+        <div class="ws-card-title" id="wsCardTitle">WORD SEARCH</div>
+        <div class="ws-grid-wrap" id="wsGridWrap">
+          <div id="wsGrid"></div>
+          <svg id="wsSolutionSvg"></svg>
+        </div>
+        <div class="ws-wordlist" id="wsWordList"></div>
+        <div class="ws-dedication" id="wsCardDedication"></div>
+      </div>
+
+      <div class="ws-actions">
+        <label><input type="checkbox" id="wsShowSolution"> 显示答案（自查用，打印前请取消勾选）</label>
+        <button class="print-btn" id="wsPrint">打印 / 存为 PDF</button>
+        <button class="print-btn" id="wsExportImage">导出字母图（透明底）</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const COMMON_HANZI = "的一是在不了有和人这中大为上个国我以要他时来用们生到作地于出就分对成会可主发年动同工也能下过子说产种面而方后多定行学法所民得经十三之进着等部度家电力里如水化高自二理起小物现实加量都两体制机当使点从业本去把性好应开它合还因由其些然前外天政四日那社义事平形相全表间样与关各重新线内数正心反你明看原又么利比或但质气第向道命此变条只没结解问意建月公无系军很情者最立代想已通并提直题党程展五果料象员革位入常文总次品式活设及管特件长求老头基资边流路级少图山统接知较将组见计别她手角期根论运农指几九区强放决西被干做必战先回则任取据处队南给色光门即保治北造百规热领七海口东导器压志世界金增争济阶油思术极交受联什认六共权收证改清己美再采转更单风切打白教速花带安场身车例真务具万每目至达走积示议声报斗完类八离华名确才科张信马节话米整空元况今拉合作社会文化历史地理城市街道建筑博物馆图书本页面";
+
+const state = { grid: [], size: 0, placements: [], mode: 'latin' };
+// 色相在色轮上尽量均匀拉开，避免相邻词的高亮色相近导致误读
+const PALETTE = ['#C1443C','#2F6FA8','#3F8C4C','#B8860B','#7B4B9E','#1F7A72','#C9642E','#4B4BA0'];
+
+function isCJK(str){ return /[\u4e00-\u9fff]/.test(str); }
+
+function parseWords(raw){
+  const parts = raw.split(/[\n,，、]+/).map(s => s.trim()).filter(Boolean);
+  const seen = new Set();
+  const words = [];
+  for(const p of parts){
+    const cjk = isCJK(p);
+    const lettersOnly = Array.from(p.replace(/[^\p{L}]/gu,'')).map(ch => cjk ? ch : ch.toUpperCase());
+    if(lettersOnly.length === 0) continue;
+    const key = lettersOnly.join('');
+    if(seen.has(key)) continue;
+    seen.add(key);
+    words.push({ display: cjk ? p.trim() : p.trim().toUpperCase(), letters: lettersOnly, cjk });
+  }
+  return words;
+}
+
+function getDirections(){
+  const dirs = [];
+  const h = document.getElementById('dirH').checked;
+  const v = document.getElementById('dirV').checked;
+  const dDR = document.getElementById('dirDR').checked;
+  const dDL = document.getElementById('dirDL').checked;
+  const r = document.getElementById('dirR').checked;
+  if(h){ dirs.push([0,1]); if(r) dirs.push([0,-1]); }
+  if(v){ dirs.push([1,0]); if(r) dirs.push([-1,0]); }
+  if(dDR){ dirs.push([1,1]); if(r) dirs.push([-1,-1]); }
+  if(dDL){ dirs.push([1,-1]); if(r) dirs.push([-1,1]); }
+  return dirs.length ? dirs : [[0,1],[1,0]];
+}
+
+function attemptPlace(size, words, directions, highOverlap){
+  const grid = Array.from({length:size}, () => Array(size).fill(null));
+  const placements = [];
+  const failed = [];
+
+  const sorted = [...words].sort((a,b) => b.letters.length - a.letters.length);
+
+  // 检查某个摆放是否合法（越界/冲突返回null），合法则返回重叠格数
+  function tryPlacement(row0, col0, dr, dc, letters){
+    const len = letters.length;
+    const endRow = row0 + dr*(len-1);
+    const endCol = col0 + dc*(len-1);
+    if(row0 < 0 || row0 >= size || col0 < 0 || col0 >= size) return null;
+    if(endRow < 0 || endRow >= size || endCol < 0 || endCol >= size) return null;
+    let overlapCount = 0;
+    for(let i=0; i<len; i++){
+      const r = row0 + dr*i, c = col0 + dc*i;
+      const existing = grid[r][c];
+      if(existing !== null){
+        if(existing !== letters[i]) return null;
+        overlapCount++;
+      }
+    }
+    return overlapCount;
+  }
+
+  function commit(row0, col0, dr, dc, letters){
+    for(let i=0; i<letters.length; i++){
+      const r = row0 + dr*i, c = col0 + dc*i;
+      grid[r][c] = letters[i];
+    }
+  }
+
+  for(const word of sorted){
+    let placed = false;
+    const len = word.letters.length;
+
+    if(highOverlap){
+      // 锚点搜索：扫描网格里所有和当前词字母相同的已放置格子，
+      // 把该格子当作新词第 i 个字母的位置，反推起点，逐方向尝试能否整段放下
+      const candidates = [];
+      for(let i=0; i<len; i++){
+        const letter = word.letters[i];
+        for(let r=0; r<size; r++){
+          for(let c=0; c<size; c++){
+            if(grid[r][c] !== letter) continue;
+            for(const [dr,dc] of directions){
+              const row0 = r - dr*i;
+              const col0 = c - dc*i;
+              const overlap = tryPlacement(row0, col0, dr, dc, word.letters);
+              if(overlap !== null && overlap > 0){
+                candidates.push({row0,col0,dr,dc,overlap});
+              }
+            }
+          }
+        }
+      }
+      if(candidates.length > 0){
+        // 优先选重叠格数最多的摆法（更紧凑），并列的随机挑一个避免每次都一样
+        const maxOverlap = Math.max(...candidates.map(cd => cd.overlap));
+        const best = candidates.filter(cd => cd.overlap === maxOverlap);
+        const pick = best[Math.floor(Math.random()*best.length)];
+        commit(pick.row0, pick.col0, pick.dr, pick.dc, word.letters);
+        placements.push({ word, row0:pick.row0, col0:pick.col0, dr:pick.dr, dc:pick.dc, len, overlap:pick.overlap });
+        placed = true;
+      }
+    }
+
+    if(!placed){
+      // 找不到交叉点，或未启用高重叠模式：退回随机摆放
+      for(let attempt = 0; attempt < 500 && !placed; attempt++){
+        const [dr,dc] = directions[Math.floor(Math.random()*directions.length)];
+        const row0 = dr >= 0 ? Math.floor(Math.random()*(size - dr*(len-1))) : Math.floor(Math.random()*(size + dr*(len-1))) - dr*(len-1);
+        const col0 = dc >= 0 ? Math.floor(Math.random()*(size - dc*(len-1))) : Math.floor(Math.random()*(size + dc*(len-1))) - dc*(len-1);
+        const overlap = tryPlacement(row0, col0, dr, dc, word.letters);
+        if(overlap === null) continue;
+        commit(row0, col0, dr, dc, word.letters);
+        placements.push({ word, row0, col0, dr, dc, len, overlap });
+        placed = true;
+      }
+    }
+
+    if(!placed) failed.push(word.display);
+  }
+  return { grid, placements, failed };
+}
+
+function fillGrid(grid, size, cjkMode){
+  for(let r=0;r<size;r++){
+    for(let c=0;c<size;c++){
+      if(grid[r][c] === null){
+        if(cjkMode){
+          grid[r][c] = COMMON_HANZI[Math.floor(Math.random()*COMMON_HANZI.length)];
+        } else {
+          grid[r][c] = String.fromCharCode(65 + Math.floor(Math.random()*26));
+        }
+      }
+    }
+  }
+}
+
+function computeAutoSize(words){
+  const longest = Math.max(...words.map(w => w.letters.length), 4);
+  const total = words.reduce((s,w) => s + w.letters.length, 0);
+  const density = Math.ceil(Math.sqrt(total * 2.5));
+  return Math.min(26, Math.max(longest + 2, density, 8));
+}
+
+function generate(reuseWords){
+  const msg = document.getElementById('wsMessage');
+  msg.textContent = '';
+
+  const words = reuseWords || parseWords(document.getElementById('wsWords').value);
+  if(words.length === 0){
+    msg.textContent = '请至少输入一个单词。';
+    return;
+  }
+
+  const cjkMode = words.some(w => w.cjk);
+  const directions = getDirections();
+  const highOverlap = document.getElementById('wsHighOverlap').checked;
+  const sizeSetting = document.getElementById('wsSize').value;
+  let size = sizeSetting === 'auto' ? computeAutoSize(words) : parseInt(sizeSetting,10);
+
+  let result = attemptPlace(size, words, directions, highOverlap);
+  let resizeAttempts = 0;
+  while(result.failed.length > 0 && resizeAttempts < 5){
+    size += 2;
+    result = attemptPlace(size, words, directions, highOverlap);
+    resizeAttempts++;
+  }
+
+  fillGrid(result.grid, size, cjkMode);
+
+  state.grid = result.grid;
+  state.size = size;
+  state.placements = result.placements;
+  state.mode = cjkMode ? 'cjk' : 'latin';
+  state.words = words;
+
+  renderCard(words);
+
+  const overlapCells = result.placements.reduce((s,p) => s + (p.overlap||0), 0);
+  const notes = [];
+  if(highOverlap) notes.push(`本次生成产生了 ${overlapCells} 个交叉重叠格`);
+  if(result.failed.length > 0) notes.push(`以下单词未能放入（建议增大网格或换词）：${result.failed.join('、')}`);
+  msg.textContent = notes.join('；');
+}
+
+function renderCard(words){
+  const title = document.getElementById('wsTitle').value.trim();
+  document.getElementById('wsCardTitle').textContent = title || 'WORD SEARCH';
+
+  const dedication = document.getElementById('wsDedication').value.trim();
+  document.getElementById('wsCardDedication').textContent = dedication;
+
+  const wrapEl = document.getElementById('wsGridWrap');
+  const gridEl = document.getElementById('wsGrid');
+  const gridPx = Math.min(state.size * 34, 560);
+  wrapEl.style.width = `${gridPx}px`;
+  gridEl.style.gridTemplateColumns = `repeat(${state.size}, 1fr)`;
+  gridEl.style.width = `${gridPx}px`;
+  gridEl.innerHTML = '';
+
+  for(let r=0;r<state.size;r++){
+    for(let c=0;c<state.size;c++){
+      const cell = document.createElement('div');
+      cell.className = 'ws-cell';
+      cell.textContent = state.grid[r][c];
+      cell.dataset.r = r; cell.dataset.c = c;
+      gridEl.appendChild(cell);
+    }
+  }
+
+  const listEl = document.getElementById('wsWordList');
+  listEl.innerHTML = '';
+  const listItems = words.map(w => ({ w, pIdx: state.placements.findIndex(p => p.word === w) }));
+  listItems.sort((a,b) => {
+    if(a.pIdx === -1 && b.pIdx === -1) return 0;
+    if(a.pIdx === -1) return 1;
+    if(b.pIdx === -1) return -1;
+    return a.pIdx - b.pIdx;
+  });
+  listItems.forEach(({w, pIdx}) => {
+    const d = document.createElement('div');
+    d.className = 'wl-item';
+    if(pIdx >= 0){
+      const color = PALETTE[pIdx % PALETTE.length];
+      d.innerHTML = `<span class="wl-dot" style="background:${color}"></span><span class="wl-num">${pIdx+1}</span><span>${w.display}</span>`;
+    } else {
+      d.innerHTML = `<span class="wl-dot" style="background:transparent;border:1px dashed var(--ink-soft)"></span><span class="wl-num">–</span><span>${w.display}（未放入）</span>`;
+    }
+    listEl.appendChild(d);
+  });
+
+  applySolutionHighlight();
+}
+
+function applySolutionHighlight(){
+  const show = document.getElementById('wsShowSolution').checked;
+  const svg = document.getElementById('wsSolutionSvg');
+  svg.innerHTML = '';
+  svg.setAttribute('viewBox', `0 0 ${state.size} ${state.size}`);
+  if(!show) return;
+
+  const ns = 'http://www.w3.org/2000/svg';
+  state.placements.forEach((p, idx) => {
+    const color = PALETTE[idx % PALETTE.length];
+    const x1 = p.col0 + 0.5, y1 = p.row0 + 0.5;
+    const x2 = p.col0 + p.dc*(p.len-1) + 0.5, y2 = p.row0 + p.dr*(p.len-1) + 0.5;
+
+    // 色带本体：从起点画到终点，真实重叠的地方靠 multiply 混合自然叠色，不用硬编码判断
+    const line = document.createElementNS(ns,'line');
+    line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+    line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+    line.setAttribute('stroke', color);
+    line.setAttribute('stroke-width', 0.62);
+    line.setAttribute('stroke-linecap', 'round');
+    line.setAttribute('stroke-opacity', 0.42);
+    line.style.mixBlendMode = 'multiply';
+    svg.appendChild(line);
+
+    // 起点小徽标：放在格子左上角，缩小尺寸，不遮住字母本身
+    const badgeX = p.col0 + 0.2, badgeY = p.row0 + 0.2;
+    const dot = document.createElementNS(ns,'circle');
+    dot.setAttribute('cx', badgeX); dot.setAttribute('cy', badgeY);
+    dot.setAttribute('r', 0.16);
+    dot.setAttribute('fill', color);
+    dot.setAttribute('stroke', '#ffffff');
+    dot.setAttribute('stroke-width', 0.025);
+    svg.appendChild(dot);
+
+    const label = document.createElementNS(ns,'text');
+    label.setAttribute('x', badgeX); label.setAttribute('y', badgeY + 0.02);
+    label.setAttribute('text-anchor', 'middle');
+    label.setAttribute('dominant-baseline', 'central');
+    label.setAttribute('font-size', '0.2');
+    label.setAttribute('font-family', "Helvetica Neue, Arial, sans-serif");
+    label.setAttribute('font-weight', '700');
+    label.setAttribute('fill', '#ffffff');
+    label.textContent = idx + 1;
+    svg.appendChild(label);
+  });
+}
+
+function exportGridImage(){
+  const cellPx = 80;
+  const size = state.size;
+  const canvas = document.createElement('canvas');
+  canvas.width = size * cellPx;
+  canvas.height = size * cellPx;
+  const ctx = canvas.getContext('2d');
+  // 不填充背景，保持透明
+
+  const showSolution = document.getElementById('wsShowSolution').checked;
+
+  if(showSolution){
+    state.placements.forEach((p, idx) => {
+      const color = PALETTE[idx % PALETTE.length];
+      const x1 = (p.col0 + 0.5) * cellPx, y1 = (p.row0 + 0.5) * cellPx;
+      const x2 = (p.col0 + p.dc*(p.len-1) + 0.5) * cellPx, y2 = (p.row0 + p.dr*(p.len-1) + 0.5) * cellPx;
+
+      ctx.save();
+      ctx.globalAlpha = 0.42;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 0.62 * cellPx;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x1,y1);
+      ctx.lineTo(x2,y2);
+      ctx.stroke();
+      ctx.restore();
+
+      const bx = (p.col0+0.2)*cellPx, by = (p.row0+0.2)*cellPx;
+      ctx.beginPath();
+      ctx.fillStyle = color;
+      ctx.arc(bx,by,0.16*cellPx,0,Math.PI*2);
+      ctx.fill();
+      ctx.lineWidth = 0.025*cellPx;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `700 ${0.22*cellPx}px "Helvetica Neue", Arial, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(idx+1), bx, by+1);
+    });
+  }
+
+  ctx.fillStyle = '#2A2620';
+  ctx.font = `300 ${cellPx*0.5}px "Helvetica Neue", Arial, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for(let r=0;r<size;r++){
+    for(let c=0;c<size;c++){
+      ctx.fillText(state.grid[r][c], (c+0.5)*cellPx, (r+0.5)*cellPx + 1);
+    }
+  }
+
+  const link = document.createElement('a');
+  link.download = 'word-search-grid.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+document.getElementById('wsGenerate').addEventListener('click', () => generate());
+document.getElementById('wsRegenerate').addEventListener('click', () => {
+  if(state.words) generate(state.words);
+});
+document.getElementById('wsShowSolution').addEventListener('change', applySolutionHighlight);
+document.getElementById('wsPrint').addEventListener('click', () => window.print());
+document.getElementById('wsExportImage').addEventListener('click', exportGridImage);
+document.getElementById('wsTitle').addEventListener('input', () => {
+  document.getElementById('wsCardTitle').textContent = document.getElementById('wsTitle').value.trim() || 'WORD SEARCH';
+});
+document.getElementById('wsDedication').addEventListener('input', () => {
+  document.getElementById('wsCardDedication').textContent = document.getElementById('wsDedication').value.trim();
+});
+
+generate();
+</script>
+</body>
+</html>
